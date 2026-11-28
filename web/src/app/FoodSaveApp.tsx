@@ -30,7 +30,7 @@ function Sidebar({ open, close, active, onNavigate, onProfile, user }: { open: b
     {open && <button aria-label="Tutup menu" onClick={close} className="fixed inset-0 z-40 bg-slate-950/35 backdrop-blur-sm lg:hidden" />}
     <aside className={`fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col bg-[#12342b] px-4 py-6 text-white transition-transform duration-300 lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
       <div className="mb-9 flex items-center gap-3 px-2">
-        <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#c7ef5d] text-[#17352c]"><Icon name="leaf" size={23}/></div>
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white p-1 shadow-sm"><img src="/foodsave-logo.png" alt="Logo FoodSave" className="h-full w-full object-contain"/></div>
         <div><div className="text-[19px] font-bold tracking-tight">FoodSave</div><div className="text-[10px] font-medium uppercase tracking-[.2em] text-emerald-100/55">Restaurant</div></div>
         <button onClick={close} className="ml-auto lg:hidden"><Icon name="close"/></button>
       </div>
