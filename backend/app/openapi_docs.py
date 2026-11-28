@@ -65,7 +65,9 @@ TAGS = [
     {
         "name": LAPORAN,
         "description": "Isi tanggal mulai dan selesai. File diunduh lewat **Unduh file laporan**. "
-        "Email ditangkap Mailpit lokal (http://localhost:8026).",
+        "Untuk email: atur dulu **Email pengirim (SMTP AUTH)** (email login Anda sebagai pengirim), "
+        "ambil **Draf subjek dan pesan**, lalu buat laporan dengan `email_recipient`. Untuk uji "
+        "lokal pakai server `mailpit`, port 1025, keamanan `none` (lihat http://localhost:8026).",
     },
     {"name": NOTIFIKASI, "description": "Notifikasi muncul saat prediksi masuk kategori Tinggi."},
     {
@@ -146,6 +148,11 @@ ROUTES = {
     ("GET", f"{P}/model/evaluation-predictions"): (INSIGHT, "Prediksi vs aktual pada data uji"),
     # 9. Laporan
     ("GET", f"{P}/reports/summary"): (LAPORAN, "Ringkasan limbah aktual per periode"),
+    ("GET", f"{P}/reports/email-draft"): (LAPORAN, "Draf subjek dan pesan singkat email laporan"),
+    ("GET", f"{P}/email-sender"): (LAPORAN, "Email pengirim (SMTP AUTH) user yang login"),
+    ("PUT", f"{P}/email-sender"): (LAPORAN, "Simpan server SMTP + sandi aplikasi, lalu uji login"),
+    ("POST", f"{P}/email-sender/test"): (LAPORAN, "Uji ulang login SMTP AUTH"),
+    ("DELETE", f"{P}/email-sender"): (LAPORAN, "Hapus email pengirim"),
     ("POST", f"{P}/report-exports"): (LAPORAN, "Buat file laporan PDF/Excel (opsional kirim email)"),
     ("GET", f"{P}/report-exports"): (LAPORAN, "Riwayat file laporan"),
     ("GET", f"{P}/report-exports/{{export_id}}"): (LAPORAN, "Detail file laporan"),

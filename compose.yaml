@@ -35,10 +35,12 @@ x-api-env: &api-env
   REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-true}
   SESSION_DAYS: ${SESSION_DAYS:-7}
   APP_STORAGE_PATH: /app/storage
-  MAIL_BACKEND: mailpit
-  SMTP_HOST: mailpit
-  SMTP_PORT: 1025
-  SMTP_FROM: ${SMTP_FROM:-foodsave@example.test}
+  # Email laporan dikirim lewat SMTP AUTH memakai email login user (Gmail: smtp.gmail.com:587).
+  # Server dan sandi aplikasi diatur tiap user di aplikasi; sandi disimpan terenkripsi.
+  MAIL_BACKEND: ${MAIL_BACKEND:-smtp}
+  SMTP_TIMEOUT_SECONDS: ${SMTP_TIMEOUT_SECONDS:-20}
+  # Kosong = kunci enkripsi dibuat otomatis di volume app_storage (secrets/smtp.key).
+  SMTP_SECRET_KEY: ${SMTP_SECRET_KEY:-}
   TRAINING_EXPORT_INTERVAL_HOURS: ${TRAINING_EXPORT_INTERVAL_HOURS:-24}
   TZ: Asia/Jakarta
 
@@ -243,8 +245,6 @@ services:
     depends_on:
       api:
         condition: service_healthy
-      mailpit:
-        condition: service_healthy
 
   # Aliran balik data: limbah aktual -> HDFS /foodsave/raw/actuals (default tiap 24 jam).
   exporter:
@@ -287,6 +287,10 @@ services:
     environment:
       MP_DATABASE: /data/mailpit.db
       MP_MAX_MESSAGES: 5000
+      # Uji lokal tanpa Gmail: server mailpit, port 1025, keamanan "Tanpa enkripsi".
+      # Mailpit menerima login SMTP AUTH apa pun (email tidak keluar dari laptop).
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
       TZ: Asia/Jakarta
     volumes:
       - mailpit_data:/data

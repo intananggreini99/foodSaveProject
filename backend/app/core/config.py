@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -41,12 +41,19 @@ class Settings(BaseSettings):
     hdfs_user: str = "foodsave"
     local_storage_root: Path = PROJECT_ROOT / "storage" / "hdfs"
 
-    # Email laporan (Mailpit lokal)
-    mail_backend: Literal["disabled", "mailpit"] = "disabled"
-    smtp_host: str = "localhost"
-    smtp_port: int = 1025
-    smtp_from: str = "foodsave@example.test"
-    smtp_timeout_seconds: int = 10
+    # Email laporan: dikirim lewat SMTP AUTH memakai akun email user yang login
+    # (server, port, dan sandi aplikasi diatur tiap user di panel akun).
+    # "mailpit" diterima sebagai nama lama untuk "smtp".
+    mail_backend: Literal["disabled", "smtp"] = "disabled"
+    smtp_timeout_seconds: int = 20
+    # Kunci Fernet untuk mengenkripsi sandi SMTP di database. Kosong = dibuat otomatis
+    # sekali di APP_STORAGE_PATH/secrets/smtp.key (ikut volume app_storage).
+    smtp_secret_key: SecretStr = SecretStr("")
+
+    @field_validator("mail_backend", mode="before")
+    @classmethod
+    def legacy_mail_backend(cls, value):
+        return "smtp" if str(value).strip().lower() == "mailpit" else value
 
     # Ekspor data aktual ke HDFS /foodsave/raw/actuals
     training_export_interval_hours: float = 24.0

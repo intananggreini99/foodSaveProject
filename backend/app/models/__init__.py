@@ -33,6 +33,7 @@ from app.models.operational import (
     TrainingExport,
     User,
     UserSession,
+    UserSmtpAccount,
 )
 from app.models.prediction import (
     InferenceLog,
@@ -49,7 +50,7 @@ for _table in Base.metadata.tables.values():
     if "restaurant_id" not in _table.c:
         continue
     for _field in ["created_by", "updated_by", "changed_by", "applied_by", "user_id"]:
-        if _field in _table.c and _table.name not in {"user_sessions", "notifications"}:
+        if _field in _table.c and _table.name not in {"user_sessions", "notifications", "user_smtp_accounts"}:
             _table.append_constraint(
                 ForeignKeyConstraint(
                     ["restaurant_id", _field],
@@ -85,5 +86,6 @@ __all__ = [
     "TuningTrial",
     "User",
     "UserSession",
+    "UserSmtpAccount",
     "WeeklyPrediction",
 ]

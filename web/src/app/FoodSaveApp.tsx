@@ -142,16 +142,11 @@ function AccountPanel({ user, settings, canEdit, close, onSaved, onError, onLogo
   onError: (title: string, error: unknown) => void
   onLogout: () => void | Promise<void>
 }) {
-  const [health, setHealth] = useState<{ status: string; model?: string; detail?: string } | null>(null)
   const [form, setForm] = useState(() => settings ? {
     cost: String(settings.ingredient_cost_per_kg), safe: String(settings.safe_max_kg), warning: String(settings.warning_max_kg),
     capacity: String(settings.max_portions), target: String(settings.reduction_target_percent), email: settings.report_recipient_email ?? '', notify: settings.high_risk_notifications,
   } : null)
   const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    fetch('/health/ready').then(async (response) => setHealth(await response.json())).catch(() => setHealth({ status: 'unreachable' }))
-  }, [])
 
   async function save() {
     if (!form) return
@@ -170,14 +165,11 @@ function AccountPanel({ user, settings, canEdit, close, onSaved, onError, onLogo
     }
   }
 
-  const ready = health?.status === 'ready'
   const set = (key: string) => (value: string) => setForm((current) => current && { ...current, [key]: value })
   return <div className="fixed inset-0 z-[70] flex justify-end bg-slate-950/30" onMouseDown={close}><aside onMouseDown={(e) => e.stopPropagation()} className="h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-2xl"><div className="flex items-center justify-between"><div><p className="text-xs font-semibold text-emerald-700">AKUN {(roleLabel[user.role] ?? user.role).toUpperCase()}</p><h2 className="mt-1 text-xl font-bold">{user.name}</h2></div><button onClick={close}><Icon name="close"/></button></div>
-    <div className="mt-7 rounded-2xl bg-[#173d32] p-5 text-white"><div className="grid h-12 w-12 place-items-center rounded-full bg-[#ebc8a8] font-bold text-[#513a2d]">{initials(user.name)}</div><p className="mt-4 font-bold">{user.restaurantName}</p><p className="mt-1 text-xs text-white/55">{user.email}</p><span className={`mt-4 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs ${ready ? 'bg-emerald-400/15 text-emerald-200' : 'bg-orange-400/15 text-orange-200'}`}><Icon name={ready ? 'check' : 'alert'} size={14}/>{health === null ? 'Memeriksa backend...' : ready ? 'API tersambung' : 'Backend belum siap'}</span></div>
-    <div className="mt-5 space-y-3 text-sm"><div className="flex justify-between rounded-xl bg-slate-50 p-4"><span className="text-slate-500">Peran</span><strong>{roleLabel[user.role] ?? user.role}</strong></div><div className="flex justify-between rounded-xl bg-slate-50 p-4"><span className="text-slate-500">Model aktif</span><strong>{health?.model ?? '-'}</strong></div><div className="flex justify-between rounded-xl bg-slate-50 p-4"><span className="text-slate-500">Endpoint</span><strong className={ready ? 'text-emerald-700' : 'text-amber-700'}>FastAPI /api/v1</strong></div></div>
-    {!ready && health?.detail && <p className="mt-3 text-xs text-amber-700">{health.detail}</p>}
+    <div className="mt-7 flex justify-between rounded-xl bg-slate-50 p-4 text-sm"><span className="text-slate-500">Peran</span><strong>{roleLabel[user.role] ?? user.role}</strong></div>
     <h3 className="mt-7 text-sm font-bold">Pengaturan restoran</h3><p className="mt-1 text-xs text-slate-400">Dipakai untuk tingkat risiko, biaya limbah, dan target di semua halaman.</p>
-    {form ? <div className="mt-4 grid grid-cols-2 gap-3"><Field label="Harga bahan per kg" type="number" value={form.cost} onChange={set('cost')} suffix="Rp"/><Field label="Target pengurangan" type="number" value={form.target} onChange={set('target')} suffix="%"/><Field label="Batas Aman" type="number" step="0.1" value={form.safe} onChange={set('safe')} suffix="kg"/><Field label="Batas Waspada" type="number" step="0.1" value={form.warning} onChange={set('warning')} suffix="kg"/><Field label="Kapasitas porsi" type="number" value={form.capacity} onChange={set('capacity')}/><div className="col-span-2"><Field label="Email penerima laporan" type="email" value={form.email} onChange={set('email')} placeholder="manager@restoran.test"/></div><label className="col-span-2 flex items-center justify-between rounded-xl bg-slate-50 p-3 text-xs font-semibold text-slate-600">Notifikasi saat prediksi berisiko Tinggi<input type="checkbox" checked={form.notify} onChange={(e) => setForm({ ...form, notify: e.target.checked })} className="h-4 w-4 accent-emerald-700"/></label>{canEdit ? <button disabled={saving} onClick={save} className="col-span-2 rounded-xl border border-slate-200 py-3 text-sm font-bold disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</button> : <p className="col-span-2 text-xs text-slate-400">Hanya pemilik atau manager yang dapat mengubah pengaturan.</p>}</div> : <p className="mt-4 text-xs text-slate-400">Memuat pengaturan...</p>}
+    {form ? <div className="mt-4 grid grid-cols-2 gap-3"><Field label="Harga bahan per kg" type="number" value={form.cost} onChange={set('cost')} suffix="Rp"/><Field label="Target pengurangan" type="number" value={form.target} onChange={set('target')} suffix="%"/><Field label="Batas Aman" type="number" step="0.1" value={form.safe} onChange={set('safe')} suffix="kg"/><Field label="Batas Waspada" type="number" step="0.1" value={form.warning} onChange={set('warning')} suffix="kg"/><Field label="Kapasitas porsi" type="number" value={form.capacity} onChange={set('capacity')}/><label className="col-span-2 flex items-center justify-between rounded-xl bg-slate-50 p-3 text-xs font-semibold text-slate-600">Notifikasi saat prediksi berisiko Tinggi<input type="checkbox" checked={form.notify} onChange={(e) => setForm({ ...form, notify: e.target.checked })} className="h-4 w-4 accent-emerald-700"/></label>{canEdit ? <button disabled={saving} onClick={save} className="col-span-2 rounded-xl border border-slate-200 py-3 text-sm font-bold disabled:opacity-60">{saving ? 'Menyimpan...' : 'Simpan Pengaturan'}</button> : <p className="col-span-2 text-xs text-slate-400">Hanya pemilik atau manager yang dapat mengubah pengaturan.</p>}</div> : <p className="mt-4 text-xs text-slate-400">Memuat pengaturan...</p>}
     <button onClick={() => void onLogout()} className="mt-6 w-full rounded-xl bg-[#173d32] py-3 text-sm font-bold text-white">Keluar dari akun</button></aside></div>
 }
 

@@ -87,15 +87,127 @@ def report_summary(
     }
 
 
+# ---------- Draf email laporan (subjek + pesan singkat otomatis, bisa diedit user) ----------
+
+BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+KATEGORI = {"meat": "daging", "vegetables": "sayur", "dairy": "susu", "grains": "biji-bijian"}
+
+
+def angka(value, digits=1):
+    text = f"{float(value):,.{digits}f}"
+    return text.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def rupiah(value):
+    return "Rp" + f"{float(value):,.0f}".replace(",", ".")
+
+
+def tanggal(value, with_year=True):
+    return f"{value.day} {BULAN[value.month - 1]}" + (f" {value.year}" if with_year else "")
+
+
+def period_label(starts_on, ends_on):
+    next_day = date.fromordinal(ends_on.toordinal() + 1)
+    if starts_on.day == 1 and next_day.day == 1 and (starts_on.year, starts_on.month) == (ends_on.year, ends_on.month):
+        return f"{BULAN[starts_on.month - 1]} {starts_on.year}"
+    if starts_on == ends_on:
+        return tanggal(starts_on)
+    if (starts_on.year, starts_on.month) == (ends_on.year, ends_on.month):
+        return f"{starts_on.day}–{tanggal(ends_on)}"
+    return f"{tanggal(starts_on, starts_on.year != ends_on.year)} – {tanggal(ends_on)}"
+
+
+def category_label(value):
+    return KATEGORI.get((value or "").lower(), value or "tanpa kategori")
+
+
+def email_draft(db, user, starts_on, ends_on, waste_category=None, file_format="pdf"):
+    """Subjek dan pesan singkat berisi ringkasan laporan; user boleh mengubahnya sebelum kirim."""
+    from app.models import Restaurant
+
+    restaurant = db.get(Restaurant, user.restaurant_id)
+    summary = report_summary(db, user, starts_on, ends_on, waste_category)
+    settings = restaurant_settings(db, user)
+    period = period_label(starts_on, ends_on)
+    scope = f" (kategori {category_label(waste_category)})" if waste_category else ""
+    lines = []
+    if summary["operation_count"] == 0:
+        lines.append("- Belum ada data operasional pada periode ini.")
+    else:
+        missing = summary["actual_missing_count"]
+        lines.append(
+            f"- {summary['operation_count']} hari operasional, {summary['actual_recorded_count']} hari sudah ditimbang"
+            + (f" ({missing} belum)" if missing else "")
+        )
+        total = summary["total_actual_waste_kg"]
+        if total is None:
+            lines.append("- Limbah aktual belum ditimbang pada periode ini.")
+        else:
+            lines.append(f"- Total limbah {angka(total)} kg, rata-rata {angka(summary['average_actual_waste_kg'])} kg per hari")
+            if settings.ingredient_cost_per_kg > 0:
+                lines.append(f"- Perkiraan biaya limbah {rupiah(summary['estimated_actual_waste_cost'])} (harga bahan {rupiah(settings.ingredient_cost_per_kg)}/kg)")
+            groups = [item for item in summary["by_category"] if item["actual_waste_kg"]]
+            if groups and not waste_category:
+                top = max(groups, key=lambda item: item["actual_waste_kg"])
+                share = float(top["actual_waste_kg"]) / float(total) * 100 if total else 0
+                lines.append(f"- Kategori terbesar: {category_label(top['category'])} ({angka(share, 0)}% dari total)")
+            high = db.scalar(
+                select(func.count()).where(
+                    DailyOperation.restaurant_id == user.restaurant_id,
+                    DailyOperation.operation_date >= starts_on,
+                    DailyOperation.operation_date <= ends_on,
+                    DailyOperation.actual_waste_kg > settings.warning_max_kg,
+                    *([DailyOperation.waste_category == waste_category] if waste_category else []),
+                )
+            )
+            lines.append(f"- {high} hari melewati batas Waspada ({angka(settings.warning_max_kg)} kg)")
+        if summary["prediction_mae_kg"] is not None:
+            lines.append(f"- Prediksi model rata-rata meleset ±{angka(summary['prediction_mae_kg'])} kg")
+    attachment = "PDF" if file_format == "pdf" else "Excel"
+    message = (
+        f"Halo,\n\nTerlampir laporan limbah makanan {restaurant.name} periode {period}{scope}.\n\n"
+        "Ringkasan singkat:\n" + "\n".join(lines) + "\n\n"
+        f"Rincian harian ada di file {attachment} terlampir. Mohon ditinjau.\n\nSalam,\n{user.name}\n{restaurant.name}"
+    )
+    return {
+        "sender_name": user.name,
+        "sender_email": user.email,
+        "subject": f"Laporan limbah {restaurant.name} – {period}"[:200],
+        "message": message[:4000],
+    }
+
+
+@router.get("/reports/email-draft")
+def report_email_draft(
+    db: Db,
+    user: CurrentUser,
+    starts_on: date,
+    ends_on: date,
+    waste_category: str | None = None,
+    file_format: str = Query("pdf", pattern="^(pdf|xlsx)$"),
+):
+    if ends_on < starts_on:
+        raise HTTPException(422, "Tanggal akhir harus setelah tanggal mulai.")
+    return email_draft(db, user, starts_on, ends_on, waste_category, file_format)
+
+
 @router.post("/report-exports", status_code=201)
 def request_export(body: ReportRequest, db: Db, user: Manager):
-    from app.services.mail import mail_enabled, queue_email
+    from app.services.mail import ensure_sender_ready, queue_email
     from app.services.report_files import write_export
 
+    data = body.model_dump()
+    if body.email_recipient:
+        # Pengirim = user login: pastikan akun SMTP AUTH-nya siap sebelum membuat file.
+        ensure_sender_ready(db, user)
+        if not body.email_subject or not body.email_message:
+            draft = email_draft(db, user, body.starts_on, body.ends_on, body.waste_category, body.file_format)
+            data["email_subject"] = body.email_subject or draft["subject"]
+            data["email_message"] = body.email_message or draft["message"]
     row = ReportExport(
         restaurant_id=user.restaurant_id,
         created_by=user.id,
-        **body.model_dump(),
+        **data,
         generation_status="requested",
         email_status="not_configured" if body.email_recipient else "not_requested",
     )
@@ -104,8 +216,8 @@ def request_export(body: ReportRequest, db: Db, user: Manager):
     try:
         row.storage_key, row.file_name = write_export(db, row)
         row.generation_status = "ready"
-        if row.email_recipient and mail_enabled():
-            queue_email(db, row, user.id)
+        if row.email_recipient:
+            queue_email(db, row, user)
     except SQLAlchemyError:
         file = storage_file(f"reports/{row.id}.{row.file_format}")
         if file.exists():
@@ -167,7 +279,7 @@ def retry_email(export_id: UUID, db: Db, user: Manager):
 
     # Worker mengunci delivery terlebih dahulu; jangan mengunci parent dulu.
     export = owned(db, ReportExport, export_id, user)
-    delivery = queue_email(db, export, user.id)
+    delivery = queue_email(db, export, user)
     db.commit()
     return serialize(delivery)
 

@@ -331,6 +331,42 @@ export const createReport = (body: {
 
 export const reportFileUrl = (id: string) => `${API}/report-exports/${id}/file`
 
+// ---------- Email laporan: SMTP AUTH dari email login user ----------------------------
+
+export type SmtpSecurity = 'starttls' | 'ssl' | 'none'
+
+export type EmailSender = {
+  sender_email: string
+  sender_name: string
+  mail_enabled: boolean
+  configured: boolean
+  verified: boolean
+  host?: string
+  port?: number
+  security?: SmtpSecurity
+  username?: string
+  has_password?: boolean
+  verified_at?: string | null
+  last_error?: string | null
+}
+
+export type EmailDraft = { sender_name: string; sender_email: string; subject: string; message: string }
+
+export type EmailHistory = {
+  email_status: string
+  delivery: { status: 'pending' | 'sent' | 'failed'; attempts: number; max_attempts: number; last_error: string | null; sender_email: string | null; sent_at: string | null } | null
+}
+
+export const getEmailSender = () => request<EmailSender>('/email-sender')
+export const saveEmailSender = (body: { host: string; port: number; security: SmtpSecurity; password: string | null }) =>
+  request<EmailSender>('/email-sender', json('PUT', body))
+export const testEmailSender = () => request<EmailSender>('/email-sender/test', { method: 'POST' })
+export const deleteEmailSender = () => request<void>('/email-sender', { method: 'DELETE' })
+export const getEmailDraft = (params: { starts_on: string; ends_on: string; waste_category?: string | null; file_format: 'pdf' | 'xlsx' }) =>
+  request<EmailDraft>(`/reports/email-draft${query(params)}`)
+export const getEmailHistory = (id: string) => request<EmailHistory>(`/report-exports/${id}/email`)
+export const retryEmail = (id: string) => request<unknown>(`/report-exports/${id}/email/retry`, { method: 'POST' })
+
 export const getNotifications = () => request<Notification[]>('/notifications?limit=30')
 export const markNotificationRead = (id: string) => request<Notification>(`/notifications/${id}/read`, { method: 'PATCH' })
 

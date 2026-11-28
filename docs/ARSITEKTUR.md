@@ -10,7 +10,7 @@ Dokumen ini memetakan diagram *Arsitektur Sistem FoodSave* ke kode dan layanan D
 | Pengguna → Swagger UI FastAPI (`/docs`) | `api` | `backend/app/openapi_docs.py` (kelompok dan judul endpoint), contoh body di `backend/app/schemas.py` |
 | FastAPI: API /api/v1 | `api` | `backend/app/routers/` |
 | FastAPI: layanan prediksi (model .pkl di memori) | `api` | `backend/app/services/prediction_service.py` |
-| FastAPI: pekerja laporan (PDF, XLSX, email) | `api` (buat file), `report-worker` (email) | `backend/app/services/report_files.py`, `backend/app/workers/report_worker.py` |
+| FastAPI: pekerja laporan (PDF, XLSX, email SMTP AUTH) | `api` (buat file, akun pengirim), `report-worker` (kirim email) | `backend/app/services/report_files.py`, `backend/app/services/mail.py`, `backend/app/routers/email_sender.py`, `backend/app/workers/report_worker.py` |
 | PostgreSQL: 1 database `foodsave`, 3 skema | `postgres`, `migrate` | `backend/app/models/`, `backend/migrations/` |
 | Apache Hadoop HDFS (image bde2020, sama dengan SatisView) | `namenode`, `datanode`, `hdfs-init` | `shared/foodsave_core/storage.py`, `infra/hadoop/hadoop.env` |
 | MLflow: 6 langkah pipeline | `trainer-init`, `trainer` | `ml/foodsave_ml/steps.py` |
@@ -64,7 +64,8 @@ optimasi menjadi run anak tersendiri.
 ### Skema `operational` (data operasional)
 `restaurants`, `users`, `user_sessions`, `restaurant_settings`, `daily_operations`,
 `data_corrections`, `data_imports`, `notifications`, `report_exports`, `email_deliveries`,
-`email_attempts`, `training_exports` (baru).
+`email_attempts`, `training_exports`, `user_smtp_accounts` (migrasi 0002: akun SMTP AUTH per user,
+sandi aplikasi terenkripsi Fernet; kunci di volume `app_storage` atau `SMTP_SECRET_KEY`).
 
 ### Skema `prediction` (hasil prediksi realtime)
 `prediction_results`, `weekly_predictions`, `prediction_days`, `plan_revisions`,
@@ -94,7 +95,7 @@ endpoint tersebut; pemetaan lengkap per halaman ada di [FRONTEND_BACKEND_GAPS.md
 | Prediksi 7 Hari | **realtime** (7 baris, 1 panggilan) | `POST /weekly-predictions`, `PUT /weekly-predictions/{id}/days/{day}` |
 | Simulasi Porsi | **realtime** | `POST /portion-scenarios/options` (5 baris), `POST /portion-scenarios`, `POST .../apply` |
 | Insight & Penyebab | statis + operasional | `GET /model/feature-importances`, `/model/evaluations`, `/model/sensitivity`, `/insights/operational` |
-| Laporan | operasional | `GET /reports/summary`, `POST /report-exports`, email |
+| Laporan | operasional | `GET /reports/summary`, `GET /reports/email-draft`, `GET/PUT/DELETE /email-sender`, `POST /report-exports` (+ email) |
 | Laporan evaluasi model | statis (HDFS) | `GET /model/evaluation-reports`, `.../{id}/file` |
 | Notifikasi | operasional | `GET /notifications`, `PATCH /notifications/{id}/read` |
 | Pengaturan | operasional + statis | `/settings`, `/restaurant`, `/users`, `GET /model/active` |
@@ -143,7 +144,11 @@ bersamaan, median 161 ms, p95 267 ms. Model dimuat dengan `n_jobs=1` untuk infer
 ## 9. Batasan yang perlu diketahui
 
 - Rilis ditujukan untuk satu laptop (localhost): port hanya terbuka di `127.0.0.1`, cookie
-  sesi tanpa flag `Secure` karena tidak memakai HTTPS, dan email hanya ke Mailpit lokal.
+  sesi tanpa flag `Secure` karena tidak memakai HTTPS.
+- Email laporan keluar ke internet lewat SMTP AUTH akun email login user (Gmail: smtp.gmail.com:587,
+  STARTTLS, sertifikat diverifikasi). Username SMTP dan alamat From selalu email login; sandi aplikasi
+  disimpan terenkripsi dan tidak pernah dikirim balik oleh API. Koneksi tanpa enkripsi hanya diizinkan ke
+  Mailpit/server lokal, dan hanya port SMTP (25, 465, 587, 1025, 2525) yang boleh dipakai.
   Untuk deploy ke server diperlukan HTTPS, domain, SMTP sungguhan, dan backup terjadwal.
 - Dataset tidak memiliki ID restoran; data publik awal dianggap satu sumber gabungan.
 - Rentang estimasi ±kg adalah kuantil 90% error validasi, bukan jaminan statistik.

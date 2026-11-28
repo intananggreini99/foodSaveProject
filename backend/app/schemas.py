@@ -248,6 +248,48 @@ class ApplyScenario(Input):
     expected_operation_version: int = Field(ge=1)
 
 
+# Pengirim laporan: SMTP AUTH memakai akun email user yang login.
+SMTP_PORTS = {25, 465, 587, 1025, 2525}
+SMTP_LOCAL_HOSTS = {"mailpit", "localhost", "127.0.0.1", "::1", "host.docker.internal"}
+
+
+class SmtpAccountIn(Input):
+    """Akun SMTP AUTH email login user. Bawaan: Gmail (smtp.gmail.com:587, STARTTLS).
+
+    Alamat pengirim (From) dan username login SMTP selalu email login user; untuk Gmail
+    cukup isi password dengan sandi aplikasi Google (16 huruf).
+    """
+
+    model_config = example(password="abcd efgh ijkl mnop")
+
+    host: str = Field(default="smtp.gmail.com", min_length=1, max_length=253, pattern=r"^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$|^::1$")
+    port: int = 587
+    security: Literal["starttls", "ssl", "none"] = "starttls"
+    # Kosong = email login. Bila diisi harus sama dengan email login.
+    username: str | None = Field(default=None, min_length=1, max_length=254, pattern=r"^\S+$")
+    # Kosong saat mengubah server/port = tetap memakai sandi yang tersimpan.
+    password: str | None = Field(default=None, min_length=1, max_length=500)
+
+    @field_validator("host")
+    @classmethod
+    def lower_host(cls, value):
+        return value.lower()
+
+    @field_validator("port")
+    @classmethod
+    def smtp_port(cls, value):
+        if value not in SMTP_PORTS:
+            raise ValueError("Gunakan port SMTP 587 (STARTTLS), 465 (SSL/TLS), 25, 2525, atau 1025 (Mailpit).")
+        return value
+
+    @field_validator("security")
+    @classmethod
+    def encrypted_outside_laptop(cls, value, info):
+        if value == "none" and info.data.get("host") not in SMTP_LOCAL_HOSTS:
+            raise ValueError("Tanpa enkripsi hanya untuk Mailpit/server lokal. Pilih STARTTLS atau SSL/TLS.")
+        return value
+
+
 class ReportRequest(Input):
     model_config = example(
         starts_on="2026-11-01",

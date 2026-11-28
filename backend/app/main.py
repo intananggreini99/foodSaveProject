@@ -27,6 +27,7 @@ from app.core.config import BACKEND_ROOT, get_settings
 from app.routers import (
     auth,
     dashboard,
+    email_sender,
     imports,
     insights,
     model,
@@ -165,6 +166,7 @@ for router in [
     dashboard.router,
     notifications.router,
     reports.router,
+    email_sender.router,
     insights.router,
     model.router,
     training_exports.router,

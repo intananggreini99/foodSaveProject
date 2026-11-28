@@ -1,3 +1,5 @@
 -r requirements.txt
 -r ../ml/requirements.txt
 pytest==9.1.1
+# Server SMTP AUTH sungguhan untuk tes pengiriman laporan.
+aiosmtpd==1.4.6

@@ -235,11 +235,39 @@ class ReportExport(Tenant, Base):
     )
 
 
+class UserSmtpAccount(Tenant, Base):
+    """Akun SMTP AUTH milik satu user; laporan dikirim atas nama email login user ini."""
+
+    __tablename__ = "user_smtp_accounts"
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, unique=True)
+    host: Mapped[str] = mapped_column(String(253))
+    port: Mapped[int] = mapped_column(Integer)
+    security: Mapped[str] = mapped_column(String(10))
+    username: Mapped[str] = mapped_column(String(254))
+    # Terenkripsi (app.services.credentials); tidak pernah dikirim ke klien.
+    password_encrypted: Mapped[str] = mapped_column(Text)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["restaurant_id", "user_id"],
+            [f"{OP}.users.restaurant_id", f"{OP}.users.id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("security IN ('starttls','ssl','none')", name="security"),
+        CheckConstraint("port BETWEEN 1 AND 65535", name="port"),
+        {"schema": OP},
+    )
+
+
 class EmailDelivery(Tenant, Base):
     __tablename__ = "email_deliveries"
     report_export_id: Mapped[uuid.UUID] = mapped_column(Uuid, unique=True)
+    # User pengirim: akun SMTP AUTH miliknya dipakai dan email loginnya menjadi From.
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey(f"{OP}.users.id"))
-    transport: Mapped[str] = mapped_column(String(20), default="mailpit")
+    sender_email: Mapped[str | None] = mapped_column(String(254))
+    transport: Mapped[str] = mapped_column(String(20), default="smtp")
     status: Mapped[str] = mapped_column(String(20), default="pending")
     message_id: Mapped[str] = mapped_column(String(160), unique=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
@@ -256,7 +284,8 @@ class EmailDelivery(Tenant, Base):
             [f"{OP}.report_exports.restaurant_id", f"{OP}.report_exports.id"],
         ),
         CheckConstraint(
-            "status IN ('pending','sent','failed') AND transport = 'mailpit'", name="status"
+            "status IN ('pending','sent','failed') AND transport IN ('mailpit','smtp')",
+            name="status",
         ),
         CheckConstraint(
             "attempts >= 0 AND max_attempts > 0 AND attempts <= max_attempts", name="attempts"

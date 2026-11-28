@@ -19,7 +19,10 @@ Kode backend tidak diubah untuk integrasi ini.
       jumlah porsi bebas di luar 4 skenario diterapkan lewat `PUT daily-operations` + prediksi.
 - [x] Insight & Penyebab: `daily-operations` (90 hari) dan `insights/operational`.
 - [x] Laporan: `reports/summary`, `report-exports` (PDF/XLSX dibuat backend, diunduh lewat
-      `report-exports/{id}/file`), email lewat pekerja laporan dan Mailpit.
+      `report-exports/{id}/file`).
+- [x] Email laporan: pengirim = email login lewat SMTP AUTH (`email-sender`, Gmail bawaan), penerima
+      diketik user, subjek dan pesan singkat otomatis dari `reports/email-draft` (bisa diedit), status
+      kirim dipantau lewat `report-exports/{id}/email` dan bisa dikirim ulang.
 - [x] Notifikasi: `notifications` dan `notifications/{id}/read`.
 - [x] Status backend dan model aktif: `/health/ready`.
 

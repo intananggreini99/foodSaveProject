@@ -24,7 +24,7 @@ Penjelasan lengkap per komponen, aliran data, tabel, dan endpoint ada di
 ## Struktur folder
 
 ```
-├── compose.yaml          semua layanan (frontend, PostgreSQL, HDFS, MLflow, FastAPI, pekerja, Mailpit)
+├── compose.yaml          semua layanan (frontend, PostgreSQL, HDFS, MLflow, FastAPI, pekerja, Mailpit uji)
 ├── .env.example          contoh konfigurasi
 ├── web/                  frontend Next.js: src/app (kerangka, login), src/components (6 halaman), src/lib/api.ts
 ├── backend/              FastAPI: app/ (routers, services, workers), migrations/, tests/
@@ -141,7 +141,7 @@ Data disimpan di volume Docker di laptop ini, bukan di folder proyek:
 | `foodsave_hdfs_namenode`, `foodsave_hdfs_datanode` | HDFS: data mentah, data aktual, file `.pkl`, laporan evaluasi |
 | `foodsave_mlflow_artifacts` | artefak MLflow |
 | `foodsave_app_storage` | file unggahan dan laporan operasional |
-| `foodsave_mailpit_data` | email uji di Mailpit |
+| `foodsave_mailpit_data` | email uji di Mailpit (mode uji lokal) |
 
 Data tetap ada setelah `docker compose stop`, `docker compose down`, atau restart laptop.
 Data **terhapus** bila menjalankan `docker compose down -v` atau menghapus volume dari
@@ -283,7 +283,7 @@ Port host dibuat berbeda dari project lain di laptop yang sama (SatisView memaka
 | Status siap | http://localhost:8010/health/ready |
 | MLflow | http://localhost:5010 |
 | HDFS (namenode) | http://localhost:9871 |
-| Mailpit | http://localhost:8026 |
+| Mailpit (uji email tanpa Gmail) | http://localhost:8026 |
 | PostgreSQL | localhost:5434 |
 
 Image Hadoop sama dengan project SatisView (`bde2020/hadoop-*:2.0.0-hadoop3.2.1-java8`),
@@ -330,10 +330,37 @@ Pertama kali:
 | Prediksi 7 Hari | Buat rencana 7 hari (isian awal dari data terakhir), ubah satu hari lalu prediksi ulang | `weekly-predictions` |
 | Simulasi Porsi | Geser porsi/staf (pratinjau model), bandingkan 0/5/10/15%, simpan skenario, terapkan ke rencana | `portion-scenarios/options`, `portion-scenarios`, `portion-scenarios/{id}/apply` |
 | Insight & Penyebab | Selisih limbah per kondisi (acara, beban staf, akhir pekan, pengalaman), kategori, kalender 28 hari | `daily-operations`, `insights/operational` |
-| Laporan | Ringkasan mingguan/bulanan/kustom, unduh PDF/Excel buatan backend, kirim email (lihat di Mailpit http://localhost:8026) | `reports/summary`, `report-exports` |
-| Lonceng & akun | Notifikasi prediksi Tinggi, status backend, model aktif, pengaturan restoran, keluar | `notifications`, `settings`, `/health/ready` |
+| Laporan | Ringkasan mingguan/bulanan/kustom, unduh PDF/Excel buatan backend, kirim email dari email login (Gmail SMTP) dengan pesan otomatis yang bisa diedit | `reports/summary`, `reports/email-draft`, `email-sender`, `report-exports` |
+| Lonceng & akun | Notifikasi prediksi Tinggi; panel akun berisi peran dan pengaturan restoran, serta tombol keluar | `notifications`, `settings` |
 
 Hanya pemilik dan manager yang dapat menyimpan; akun berperan staf hanya membaca.
+
+### Mengirim laporan lewat email (Gmail)
+
+Laporan dikirim **dari email yang Anda pakai untuk login**, lewat SMTP dengan login
+(SMTP AUTH) ke `smtp.gmail.com:587` (STARTTLS). Karena itu email login harus alamat Gmail
+(atau Google Workspace), dan Google meminta **sandi aplikasi**, bukan sandi login Gmail.
+
+Sekali saja per akun:
+
+1. Di akun Google, aktifkan **Verifikasi 2 Langkah** (myaccount.google.com → Keamanan).
+2. Buka https://myaccount.google.com/apppasswords, buat sandi aplikasi bernama `FoodSave`,
+   lalu salin 16 hurufnya.
+3. Di FoodSave, buka **Laporan → Kirim ke Email**. Selama email pengirim belum terhubung,
+   form *Hubungkan email pengirim* muncul di jendela itu: tempel sandi aplikasi →
+   **Simpan & Uji Koneksi**. Statusnya harus **Terhubung lewat smtp.gmail.com:587**.
+   Sandi disimpan terenkripsi dan tidak pernah ditampilkan lagi. Untuk mengganti sandi
+   nanti, klik **Ubah pengaturan email pengirim** di jendela yang sama.
+
+Setiap kali mengirim: buka **Laporan → Kirim ke Email**, ketik **Penerima email**, periksa
+**Subjek** dan **Pesan singkat** (terisi otomatis dari ringkasan laporan: jumlah hari, total
+limbah, biaya, kategori terbesar, hari melewati batas Waspada; boleh diedit), pilih lampiran
+PDF atau Excel, lalu **Kirim Email**. Aplikasi menunggu sampai pekerja laporan selesai
+mengirim dan menampilkan *Email terkirim* atau alasan gagalnya.
+
+Uji tanpa Gmail: pada form *Hubungkan email pengirim* pilih **Server lain / uji lokal**, isi server
+`mailpit`, port `1025`, keamanan *Tanpa enkripsi*, sandi apa saja. Email tidak keluar dari
+laptop dan bisa dilihat di http://localhost:8026.
 
 ### Mencoba fitur lewat Swagger UI
 
@@ -352,7 +379,7 @@ sebelumnya bila diminta. Login memakai cookie, jadi tidak ada tombol Authorize.
 | 6. Prediksi 7 Hari | *Buat rencana 7 hari* → *Ubah satu hari lalu prediksi ulang* → *Riwayat revisi* | `plan_id` dan `day_id` dari respons rencana; body ubah hari berisi tanggal hari ke-6 (`2026-11-28`) |
 | 7. Simulasi Porsi | *Bandingkan pengurangan 0/5/10/15%* → *Simpan skenario* → *Terapkan skenario* | `daily_operation_id` = `id` input; `scenario_id` dari respons simpan; `expected_operation_version` = `version` input saat ini |
 | 8. Insight & Penyebab | Faktor berpengaruh, kepekaan porsi, evaluasi model, beban staf per kategori | `starts_on` / `ends_on` untuk insight operasional |
-| 9. Laporan | *Ringkasan limbah aktual* → *Buat file laporan* → *Unduh file laporan* | `export_id` dari respons; email masuk Mailpit http://localhost:8026 |
+| 9. Laporan | *Ringkasan limbah aktual* → *Buat file laporan* → *Unduh file laporan*. Email: *Email pengirim (SMTP AUTH)* → *Draf subjek dan pesan* → *Buat file laporan* dengan `email_recipient` | `export_id` dari respons; body email pengirim cukup `{"password": "sandi aplikasi"}` |
 | 10. Notifikasi | *Daftar notifikasi saya* (muncul bila ada prediksi Tinggi) | — |
 | 11. Model dan pelatihan ulang | *Model aktif*, *Ekspor data aktual ke HDFS sekarang* | — |
 
@@ -372,6 +399,10 @@ Swagger UI mengirim POST/PUT dari alamat http://localhost:8010, jadi alamat itu 
 | Gejala | Penyebab dan solusi |
 |---|---|
 | `Bind for 0.0.0.0:XXXX failed: port is already allocated` | Port dipakai project lain. Cek seperti Langkah 2, ubah `FOODSAVE_*_PORT` di `.env`, lalu `docker compose up -d`. |
+| *Login SMTP ditolak (535)* saat menghubungkan Gmail | Yang ditempel sandi login Gmail, bukan sandi aplikasi; atau Verifikasi 2 Langkah belum aktif. Buat sandi aplikasi baru di https://myaccount.google.com/apppasswords. |
+| *Server SMTP smtp.gmail.com tidak ditemukan* / *tidak merespons* | Container tidak bisa keluar ke internet atau port 587 diblokir jaringan (Wi-Fi kampus/kantor). Coba jaringan lain, atau pilih SSL/TLS port 465 di *Server lain*. |
+| *Email masih dalam antrean* | Pekerja laporan tidak berjalan. Cek `docker compose ps report-worker` dan `docker compose logs report-worker`. |
+| *Sandi SMTP tersimpan tidak dapat dibuka* | Volume `app_storage` (berisi kunci enkripsi) dihapus atau `SMTP_SECRET_KEY` diganti. Simpan ulang sandi aplikasi di panel akun. |
 | `pull access denied for foodsave-...` | Compose versi lama. Pastikan memakai `compose.yaml` terbaru (setiap image lokal punya `build` dan `pull_policy: build`). |
 | `hdfs-init` lama menunggu | Lihat `docker compose logs hdfs-init namenode datanode`. Pesan "Menunggu HDFS siap" normal selama datanode belum terdaftar (biasanya < 1 menit). |
 | `/health/ready` 503 "Belum ada model aktif" | Pelatihan awal belum selesai. Pantau `docker compose logs -f trainer-init`. |
@@ -417,7 +448,7 @@ dan pastikan `CORS_ORIGINS` API memuat `http://localhost:3010`.
 ## Pengujian
 
 ```bash
-python backend/run_tests.py        # 52 tes: integrasi, keandalan, HDFS, email, Swagger (PostgreSQL *_test)
+python backend/run_tests.py        # 59 tes: integrasi, keandalan, HDFS, email SMTP AUTH, Swagger (PostgreSQL *_test)
 python -m pytest ml/tests          # 5 tes pipeline tanpa database
 cd web && pnpm typecheck && pnpm build   # cek TypeScript dan build frontend
 ```
