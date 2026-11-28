@@ -55,14 +55,17 @@ export function Empty({ children }: { children: ReactNode }) {
 export type Slice = { label: string; value: number; color: string }
 
 export function Donut({ composition }: { composition: Slice[] }) {
+  const [selected, setSelected] = useState<number | null>(null)
   let offset = 0
+  const active = selected === null ? null : composition[selected]
   return <div className="h-40 w-40 shrink-0">
     <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90 drop-shadow-sm" role="img" aria-label="Donat proporsi kategori limbah">
+      <title>{active ? `${active.label}: ${active.value}%` : 'Proporsi limbah per kategori'}</title>
       <circle cx="60" cy="60" r="43" fill="none" stroke="#edf1ee" strokeWidth="18"/>
-      {composition.map(({ value, color }, index) => { const start = offset; offset += value; return <circle className="donut-segment" key={index} cx="60" cy="60" r="43" fill="none" stroke={color} strokeWidth="18" strokeDasharray={`${Math.max(0, value * 2.701 - 2)} 270.1`} strokeDashoffset={-start * 2.701}/> })}
+      {composition.map(({ label, value, color }, index) => { const start = offset; offset += value; return <circle className={`donut-segment ${selected === index ? 'donut-segment-selected' : ''}`} key={label} cx="60" cy="60" r="43" fill="none" stroke={color} strokeWidth="18" strokeDasharray={`${Math.max(0, value * 2.7018 - 1.8)} 270.18`} strokeDashoffset={-start * 2.7018} tabIndex={0} role="button" aria-label={`Pilih ${label}, ${value}%`} onClick={() => setSelected((current) => current === index ? null : index)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected((current) => current === index ? null : index) } }}/> })}
       <circle cx="60" cy="60" r="28" fill="white"/>
-      <text x="60" y="58" textAnchor="middle" fill="#173d32" fontSize="12" fontWeight="700" transform="rotate(90 60 60)">{composition.length ? '100%' : '0%'}</text>
-      <text x="60" y="70" textAnchor="middle" fill="#94a3b8" fontSize="6" transform="rotate(90 60 60)">{composition.length ? 'total' : 'belum ada'}</text>
+      <text x="60" y="58" textAnchor="middle" fill="#173d32" fontSize="12" fontWeight="700" transform="rotate(90 60 60)">{active ? `${active.value}%` : composition.length ? '100%' : '0%'}</text>
+      <text x="60" y="70" textAnchor="middle" fill="#64748b" fontSize={active && active.label.length > 13 ? "4.8" : "6"} transform="rotate(90 60 60)">{active ? active.label : composition.length ? 'total' : 'belum ada'}</text>
     </svg>
   </div>
 }

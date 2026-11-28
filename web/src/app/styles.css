@@ -129,8 +129,7 @@
 
   .chart-bar:hover,
   .chart-bar:focus-visible {
-    filter: saturate(1.2) drop-shadow(0 3px 5px rgb(23 61 50 / .22));
-    transform: scaleY(1.04);
+    filter: saturate(1.15) drop-shadow(0 3px 5px rgb(23 61 50 / .22));
   }
 
   .chart-line {
@@ -167,6 +166,11 @@
   .donut-segment:hover {
     filter: drop-shadow(0 2px 3px rgb(23 61 50 / .24));
     stroke-width: 21;
+  }
+
+  .donut-segment-selected {
+    filter: drop-shadow(0 3px 4px rgb(23 61 50 / .28));
+    stroke-width: 22;
   }
 
   svg[viewBox="0 0 620 250"] path {
